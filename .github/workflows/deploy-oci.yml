@@ -1,0 +1,51 @@
+name: validate-and-deploy-oci
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go test -race ./...
+      - run: go vet ./...
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+      - name: Upload release and protected cloud-drive configuration
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_DEPLOY_PATH: ${{ secrets.OCI_DEPLOY_PATH }}
+          CLOUD_DRIVE_ENV: ${{ secrets.CLOUD_DRIVE_ENV }}
+        run: |
+          test -n "$OCI_HOST" && test -n "$OCI_USER" && test -n "$OCI_DEPLOY_PATH" && test -n "$CLOUD_DRIVE_ENV"
+          ssh -o StrictHostKeyChecking=accept-new "$OCI_USER@$OCI_HOST" "mkdir -p '$OCI_DEPLOY_PATH'"
+          rsync -az --delete --exclude .git --exclude .github ./ "$OCI_USER@$OCI_HOST:$OCI_DEPLOY_PATH/"
+          printf '%s' "$CLOUD_DRIVE_ENV" | ssh "$OCI_USER@$OCI_HOST" "umask 077; cat > '$OCI_DEPLOY_PATH/.env'"
+      - name: Build and restart the existing OCI service
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_DEPLOY_PATH: ${{ secrets.OCI_DEPLOY_PATH }}
+          OCI_SERVICE_NAME: ${{ secrets.OCI_SERVICE_NAME }}
+        run: |
+          test -n "$OCI_SERVICE_NAME"
+          ssh "$OCI_USER@$OCI_HOST" "cd '$OCI_DEPLOY_PATH' && go build ./... && sudo systemctl restart '$OCI_SERVICE_NAME' && sudo systemctl is-active --quiet '$OCI_SERVICE_NAME'"
