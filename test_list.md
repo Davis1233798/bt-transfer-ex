@@ -11,7 +11,7 @@
 | `internal/core/instant_test.go` | 完整、可讀、manifest 一致且已授權的內容是否秒傳。 | 僅所有條件皆成立時得到 `instant_reuse`；其餘均為 `download_needed`。 |
 | `internal/core/job_test.go` | 工作狀態機。 | 只允許 queued→running/cancelled、running→completed/cancelled；完成工作不可重跑。 |
 | `internal/core/source_test.go` | magnet BTIH 解析。 | 有效 magnet 回傳正規化 hash；空 hash 和非 magnet 必須失敗。 |
-| `internal/core/storage_policy_test.go` | 雲端硬碟為必須條件與 OCI scratch 邊界。 | 僅有效 OneDrive/Google Drive 根目錄、非持久 local 設定與非空 TTL 可通過。 |
+| `internal/core/storage_policy_test.go` | 雲端硬碟為必須條件與 OCI scratch 邊界。 | 僅有效 OneDrive/Google Drive 根目錄、非持久 local 設定與可解析且非負 TTL 可通過。 |
 
 執行目前全部單元測試：
 

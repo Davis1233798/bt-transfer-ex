@@ -1,6 +1,9 @@
 package core
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var ErrInvalidCloudDriveConfig = errors.New("invalid cloud drive configuration")
 
@@ -15,6 +18,10 @@ type CloudDriveConfig struct {
 
 func ValidateCloudDrive(config CloudDriveConfig) error {
 	if !config.Provider.Valid() || config.RootID == "" || config.PersistentLocal || config.ScratchTTL == "" {
+		return ErrInvalidCloudDriveConfig
+	}
+	ttl, err := time.ParseDuration(config.ScratchTTL)
+	if err != nil || ttl < 0 {
 		return ErrInvalidCloudDriveConfig
 	}
 	return nil
